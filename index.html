@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Finance Insights</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <h1>Dashboard Financeiro (CSV)</h1>
+        <p>
+          Faça upload do seu CSV (como o da pasta assets), visualize os dados e
+          receba insights automáticos.
+        </p>
+      </header>
+
+      <section class="card upload-card">
+        <h2>1) Importar CSV</h2>
+        <div class="upload-row">
+          <label for="csvFile" class="status">Selecione o CSV:</label>
+          <input id="csvFile" type="file" accept=".csv,text/csv" aria-label="Selecionar arquivo CSV da fatura" />
+          <button id="loadSampleBtn" class="ghost">Carregar exemplo (assets)</button>
+          <button id="clearStorageBtn" class="danger">Limpar localStorage</button>
+        </div>
+        <p id="statusText" class="status">Nenhum arquivo carregado.</p>
+      </section>
+
+      <section class="grid metrics" id="metrics"></section>
+
+      <section class="card insights-card">
+        <h2>2) Insights</h2>
+        <ul id="insightsList" class="insights-list"></ul>
+      </section>
+
+      <section class="card table-card">
+        <div class="table-head">
+          <h2>3) Lançamentos</h2>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Filtrar por descrição..."
+          />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Descrição</th>
+                <th>Categoria</th>
+                <th class="amount-col">Valor</th>
+              </tr>
+            </thead>
+            <tbody id="transactionsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card categories-card">
+        <h2>4) Gastos por categoria</h2>
+        <p class="status">Considera apenas compras e encargos do período (ignora acertos negativos).</p>
+        <div id="categoryBars" class="category-bars"></div>
+      </section>
+    </main>
+
+    <script src="script.js"></script>
+  </body>
+</html>
