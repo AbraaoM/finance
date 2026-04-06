@@ -1,5 +1,17 @@
 const STORAGE_KEY = "finance.transactions.v1";
 const META_KEY = "finance.meta.v1";
+const CATEGORY_OVERRIDES_KEY = "finance.categoryOverrides.v1";
+
+const CATEGORY_OPTIONS = [
+  "Alimentação",
+  "Transporte",
+  "Entretenimento",
+  "Telefone/Internet",
+  "Compras",
+  "Encargos financeiros",
+  "Ajuste de fatura",
+  "Outros",
+];
 
 const elements = {
   csvFile: document.getElementById("csvFile"),
@@ -16,7 +28,18 @@ const elements = {
 let state = {
   transactions: [],
   filtered: [],
+  categoryOverrides: {},
 };
+
+function normalizeMerchantKey(title) {
+  return (title || "")
+    .toLowerCase()
+    .replace(/\s*-\s*parcela\s*\d+\s*\/\s*\d+/g, "")
+    .replace(/\bparcela\b.*$/g, "")
+    .replace(/[^a-z0-9\s*]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 function parseCsv(text) {
   const rows = [];
@@ -118,6 +141,12 @@ function inferCategory(title) {
   return "Outros";
 }
 
+function resolveCategory(title, overrides = state.categoryOverrides) {
+  const key = normalizeMerchantKey(title);
+  if (key && overrides[key]) return overrides[key];
+  return inferCategory(title);
+}
+
 function normalizeTransactions(rows) {
   const [header, ...dataRows] = rows;
   if (!header) return [];
@@ -143,7 +172,8 @@ function normalizeTransactions(rows) {
         title,
         amount,
         type: amount < 0 ? "adjustment" : "expense",
-        category: inferCategory(title),
+        suggestedCategory: inferCategory(title),
+        category: resolveCategory(title),
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -170,6 +200,31 @@ function loadTransactions() {
   } catch {
     return [];
   }
+}
+
+function saveCategoryOverrides(overrides) {
+  localStorage.setItem(CATEGORY_OVERRIDES_KEY, JSON.stringify(overrides || {}));
+}
+
+function loadCategoryOverrides() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CATEGORY_OVERRIDES_KEY) || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return parsed;
+  } catch {
+    return {};
+  }
+}
+
+function applyCategoryOverrides(transactions, overrides = state.categoryOverrides) {
+  return transactions.map((t) => {
+    const suggestedCategory = t.suggestedCategory || inferCategory(t.title);
+    return {
+      ...t,
+      suggestedCategory,
+      category: resolveCategory(t.title, overrides),
+    };
+  });
 }
 
 function readMeta() {
@@ -275,17 +330,8 @@ function buildInsights(transactions) {
     insights.push(`Atenção: encargos financeiros somam ${brl(chargeTotal)} (${p}% da fatura positiva).`);
   }
 
-  const merchantKey = (title) =>
-    (title || "")
-      .toLowerCase()
-      .replace(/\s*-\s*parcela\s*\d+\s*\/\s*\d+/g, "")
-      .replace(/\bparcela\b.*$/g, "")
-      .replace(/[^a-z0-9\s*]/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-
   const byMerchant = expenses.reduce((acc, t) => {
-    const key = merchantKey(t.title);
+    const key = normalizeMerchantKey(t.title);
     if (!key) return acc;
     acc[key] = acc[key] || { count: 0, total: 0, sample: t.title };
     acc[key].count += 1;
@@ -335,10 +381,17 @@ function renderTransactions(transactions) {
     .map(
       (t) => `
       <tr>
-        <td>${formatDate(t.date)}</td>
-        <td>${t.title}</td>
-        <td>${t.category}</td>
-        <td class="amount ${t.type}">${brl(t.amount)}</td>
+        <td data-label="Data">${formatDate(t.date)}</td>
+        <td data-label="Descrição">${t.title}</td>
+        <td data-label="Categoria">
+          <select class="category-select" data-id="${t.id}" aria-label="Categoria de ${t.title}">
+            ${CATEGORY_OPTIONS.map(
+              (category) =>
+                `<option value="${category}" ${category === t.category ? "selected" : ""}>${category}</option>`
+            ).join("")}
+          </select>
+        </td>
+        <td data-label="Valor" class="amount ${t.type}">${brl(t.amount)}</td>
       </tr>
     `
     )
@@ -400,7 +453,7 @@ function updateStatusFromMeta(meta, count) {
 
 async function importCsvText(csvText, sourceLabel) {
   const rows = parseCsv(csvText);
-  const normalized = normalizeTransactions(rows);
+  const normalized = applyCategoryOverrides(normalizeTransactions(rows));
   saveTransactions(normalized, sourceLabel);
   state.transactions = normalized;
   state.filtered = normalized;
@@ -437,10 +490,41 @@ elements.loadSampleBtn.addEventListener("click", async () => {
 elements.clearStorageBtn.addEventListener("click", () => {
   localStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(META_KEY);
+  localStorage.removeItem(CATEGORY_OVERRIDES_KEY);
   state.transactions = [];
   state.filtered = [];
+  state.categoryOverrides = {};
   renderAll([]);
   updateStatusFromMeta({}, 0);
+});
+
+elements.transactionsBody.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLSelectElement)) return;
+  if (!target.classList.contains("category-select")) return;
+
+  const transactionId = target.dataset.id;
+  const selectedCategory = target.value;
+  const tx = state.transactions.find((t) => t.id === transactionId);
+  if (!tx) return;
+
+  const key = normalizeMerchantKey(tx.title);
+  if (!key) return;
+
+  state.categoryOverrides[key] = selectedCategory;
+  saveCategoryOverrides(state.categoryOverrides);
+
+  state.transactions = applyCategoryOverrides(state.transactions, state.categoryOverrides);
+
+  const q = (elements.searchInput.value || "").trim().toLowerCase();
+  state.filtered = !q
+    ? state.transactions
+    : state.transactions.filter((t) => `${t.title} ${t.category}`.toLowerCase().includes(q));
+
+  const meta = readMeta();
+  saveTransactions(state.transactions, meta.source || "upload");
+  renderAll(state.filtered);
+  updateStatusFromMeta(readMeta(), state.transactions.length);
 });
 
 elements.searchInput.addEventListener("input", (event) => {
@@ -457,7 +541,8 @@ elements.searchInput.addEventListener("input", (event) => {
 });
 
 (function init() {
-  const loaded = loadTransactions();
+  state.categoryOverrides = loadCategoryOverrides();
+  const loaded = applyCategoryOverrides(loadTransactions(), state.categoryOverrides);
   const meta = readMeta();
   state.transactions = loaded;
   state.filtered = loaded;

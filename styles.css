@@ -53,6 +53,10 @@ body {
   align-items: center;
 }
 
+input[type="file"] {
+  max-width: 100%;
+}
+
 button,
 input[type="file"]::file-selector-button {
   border: 1px solid var(--border);
@@ -119,6 +123,7 @@ button.danger {
   justify-content: space-between;
   align-items: center;
   gap: 0.8rem;
+  flex-wrap: wrap;
 }
 
 .table-head input {
@@ -133,6 +138,16 @@ button.danger {
 .table-wrap {
   overflow: auto;
   margin-top: 0.8rem;
+}
+
+.category-select {
+  width: 100%;
+  min-width: 180px;
+  background: #0f1731;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35rem 0.45rem;
 }
 
 table {
@@ -190,6 +205,8 @@ th {
 .category-meta {
   display: flex;
   justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
   color: var(--muted);
   font-size: 0.9rem;
 }
@@ -208,8 +225,76 @@ th {
 }
 
 @media (max-width: 620px) {
-  th:nth-child(3),
-  td:nth-child(3) {
+  .container {
+    padding: 0.8rem;
+  }
+
+  .card {
+    padding: 0.8rem;
+  }
+
+  .upload-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .upload-row label,
+  .upload-row input,
+  .upload-row button,
+  .table-head input {
+    width: 100%;
+  }
+
+  .table-head {
+    align-items: stretch;
+  }
+
+  table,
+  thead,
+  tbody,
+  tr,
+  td {
+    display: block;
+    width: 100%;
+  }
+
+  thead {
     display: none;
+  }
+
+  tbody {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  tr {
+    border: 1px solid #223156;
+    border-radius: 10px;
+    padding: 0.5rem;
+    background: #0f1731;
+  }
+
+  td {
+    border-bottom: none;
+    white-space: normal;
+    padding: 0.35rem 0.2rem;
+  }
+
+  td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.78rem;
+    margin-bottom: 0.15rem;
+  }
+
+  .amount,
+  .amount-col {
+    text-align: left;
+  }
+
+  .category-select {
+    min-width: 0;
   }
 }
